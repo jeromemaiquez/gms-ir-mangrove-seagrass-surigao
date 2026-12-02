@@ -209,13 +209,13 @@ def merge_land_maritime(
     """
     gdf_maritime = gdf_maritime.to_crs(gdf_land.crs)
 
-    gdf_combined = gpd.GeoDataFrame(
+    gdf_land_maritime = gpd.GeoDataFrame(
         pd.concat([gdf_land, gdf_maritime], ignore_index=True),
         geometry='geometry',
         crs=gdf_land.crs
     )
 
-    return gdf_combined
+    return gdf_land_maritime
 
 
 def extract_coastline(
@@ -252,3 +252,8 @@ def extract_coastline(
     return gs_coast
 
 
+def _inland_buffer(
+        gs_coast: gpd.GeoSeries, 
+        gdf_land_maritime: gpd.GeoDataFrame,
+        
+    ):
