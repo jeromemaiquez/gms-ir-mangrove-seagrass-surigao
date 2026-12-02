@@ -1,0 +1,11 @@
+graph LR;
+    C1[Configure AOIs and model settings];
+    D1[Load input PlanetScope images];
+    D2[Calculate spectral & texture indices];
+    S0[Prepare label points]
+    S1[Sample image bands and indices];
+    S2[Assign samples to train/test blocks];
+    M1[Leave-one-AOI-out spatial cross-validation];
+    M2[Refit the final model on all 5 AOIs];
+    C1 --> D1 --> D2 --> S1 --> S2 --> M1 --> M2;
+    S0 --> S1;

@@ -11,6 +11,7 @@ from ml_config import AOI
 
 BAND_NAMES = ['coastal_blue', 'blue', 'green', 'green_ii', 'yellow', 'red', 'red_edge', 'nir']
 
+
 def load_image(aoi: AOI) -> xr.DataArray:
     """Open a multi-band raster lazily-ish as (band, y, x) float32 reflectance with NaN nodata."""
     
@@ -52,6 +53,7 @@ def _nd(a: xr.DataArray, b: xr.DataArray) -> xr.DataArray:
 
 def build_features(
     img: xr.DataArray,
+    mangrove_indices: bool = True,
     use_texture: bool = True,
     scene_standardize: bool = False
 ) -> xr.DataArray:
@@ -75,17 +77,18 @@ def build_features(
     }
 
     # Additional set of features: mangrove-specific indices from literature
-    feats |= {
-        'cmri': feats['ndvi'] - feats['ndwi'],
-        'mmri': _nd(
-            np.abs(feats['ndwi']), 
-            np.abs(feats['ndvi'])
-        ),
-        'mvdi': (
-            ((re - r) * (n + r))
-            / ((n - re) * (n - r))
-        )
-    }
+    if mangrove_indices:
+        feats |= {
+            'cmri': feats['ndvi'] - feats['ndwi'],
+            'mmri': _nd(
+                np.abs(feats['ndwi']), 
+                np.abs(feats['ndvi'])
+            ),
+            'mvdi': (
+                ((re - r) * (n + r))
+                / ((n - re) * (n - r))
+            )
+        }
 
     if use_texture: # local std in a 5x5 window: cheap proxy for canopy roughness
         for k in ('nir', 'ndvi'):

@@ -35,6 +35,7 @@ class Config:
     n_iter_search: int = 20
     rf_trees: int = 100
     scoring: str = "average_precision"
+    mangrove_indices: bool = True
     use_texture: bool = True
     scene_standardize: bool = False     # per-scene z-score (label-free, usable at deployment)
     n_boot: int = 300                   # block-bootstrap replicates for test-metric CIs
