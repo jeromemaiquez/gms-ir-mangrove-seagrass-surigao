@@ -9,7 +9,7 @@ from shapely.geometry import LineString, Polygon, MultiPolygon
 from rasterio.features import shapes
 import matplotlib.pyplot as plt
 
-from fabdem import load_filtered_items
+from scripts.aoi.fabdem import load_filtered_items
 
 import pystac
 import pystac_client
