@@ -15,7 +15,7 @@ class AOI:
     image_path: Path
     labels_path: Path
     label_col: str = "label"
-    scale: float = 1e-4     # PlanetScope SR integers -> reflectance (set 1.0 if already scaled)
+    sr_scale: float = 1e-4     # PlanetScope SR integers -> reflectance (set 1.0 if already scaled)
 
 
 @dataclass
@@ -25,19 +25,19 @@ class Config:
     """
     out_dir: Path = Path("output/cv_results")
     seed: int = 42
-    n_per_class_train: int = 500        # per AOI, balanced sample used for training/tuning
-    n_test_max: int = 5_000             # per AOI, natural-prevalence sample used for testing
+    n_per_class_train: int = 500        # px per AOI, balanced sample used for training/tuning
+    n_test_max: int = 5_000             # px per AOI, natural-prevalence sample used for testing
     block_size_m: float = 500.0         # >= autocorrelation range of features/labels
     buffer_m: float = 200.0             # dead zone around validation folds ("block" scheme only)
     inner_scheme: str = "aoi"           # "aoi" or "block"
-    inner_n_splits: int = 5             # only used for "block"
+    n_inner_splits: int = 5             # only used for "block"
     model_name: str = "rf"              # "rf" or "hgb"
-    n_iter_search: int = 20
-    rf_trees: int = 100
+    n_search_iterations: int = 20
+    n_rf_trees: int = 100
     scoring: str = "average_precision"
     mangrove_indices: bool = True
     use_texture: bool = True
     scene_standardize: bool = False     # per-scene z-score (label-free, usable at deployment)
-    n_boot: int = 300                   # block-bootstrap replicates for test-metric CIs
+    n_bootstrap_reps: int = 300         # block-bootstrap replicates for test-metric CIs
     write_test_maps: bool = True        
     feature_cols: list[str] = field(default_factory=list)   # filled after building

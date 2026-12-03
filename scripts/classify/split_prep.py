@@ -3,15 +3,16 @@ import pandas as pd
 import xarray as xr
 
 from sklearn.model_selection import RandomizedSearchCV, StratifiedGroupKFold
+from scipy.spatial import KDTree
 from ml_config import AOI, Config
 
 
 def sample_aoi(
     aoi: AOI,
-    feats: xr.DataArray,
+    features: xr.DataArray,
     labels: xr.DataArray,
-    cfg: Config,
-    rng: np.random.Generator
+    config: Config,
+    random_generator: np.random.Generator
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
     """
     Returns (balanced_df, natural_df) for one AOI.
@@ -20,37 +21,94 @@ def sample_aoi(
     Columns: aoi, x, y, label, <features...>
     """
 
-    fs = feats.stack(pixel=('y', 'x'))
-    lab = labels.stack(pixel=('y', 'x')).values
-    valid = np.isfinite(lab) & fs.notnull().all('band').values
-    idx = np.flatnonzero(valid)
-    y_all = lab[idx].astype(int)
+    stacked_features = features.stack(pixel=('y', 'x'))
+    label_values = labels.stack(pixel=('y', 'x')).values
+    is_valid = np.isfinite(label_values) & stacked_features.notnull().all('band').values
+    valid_indices = np.flatnonzero(is_valid)
+    valid_labels = label_values[valid_indices].astype(int)
 
-    keep_bal = np.concatenate[(
-        rng.choice(
-            idx[y_all == c]),
-            size=min(cfg.n_per_class_train, int((y_all == c).sum())
+    balanced_indices = np.concatenate[(
+        random_generator.choice(
+            valid_indices[valid_labels == class_label]),
+            size=min(config.n_per_class_train, int((valid_labels == class_label).sum())
         ),
-        for c in (0, 1) if (y_all == c).any()
+        for class_label in (0, 1) if (valid_labels == class_label).any()
     )]
 
-    keep_nat = rng.choice(idx, size=min(cfg.n_test_max, idx.size), replace=False)
+    natural_indices = random_generator.choice(
+        valid_indices, 
+        size=min(config.n_test_max, valid_indices.size), 
+        replace=False
+    )
 
-    def to_df(sel: np.ndarray) -> pd.DataFrame:
-        sub = fs.isel(pixel=sel)
+    def build_df(selected_indices: np.ndarray) -> pd.DataFrame:
+        subset = stacked_features.isel(pixel=selected_indices)
         df = pd.DataFrame(
-            sub.transpose('pixel', 'band').values,
-            columns=[str(b) for b in sub['band'].values]
+            subset.transpose('pixel', 'band').values,
+            columns=[str(b) for b in subset['band'].values]
         )
-        df.insert(0, 'label', lab[sel].astype(int))
-        df.insert(0, 'y', sub['y'].values)
-        df.insert(0, 'x', sub['x'].values)
+        df.insert(0, 'label', label_values[selected_indices].astype(int))
+        df.insert(0, 'y', subset['y'].values)
+        df.insert(0, 'x', subset['x'].values)
         df.insert(0, 'aoi', aoi.name)
         return df
 
-    return to_df(keep_bal), to_df(keep_nat)
+    return build_df(balanced_indices), build_df(natural_indices)
 
 
-def assign_blocks(df: pd.DataFrame, block_size: float) -> pd.DataFrame:
+def assign_blocks(samples: pd.DataFrame, block_size_m: float) -> pd.DataFrame:
     """Add a unique spatial block id (grid cell, per AOI) and AOI-separated planar coords."""
+    
+    block_col_index = np.floor(samples["x"] / block_size_m).astype(int).astype(str)
+    block_row_index = np.floor(samples["y"] / block_size_m).astype(int).astype(str)
+    
+    samples = samples.copy()
+    samples["block"] = samples["aoi"] + "_" + block_col_index + "_" + block_row_index
+
+    # Offset each AOI by 1e9 m so KD-tree neighbors can never cross AOIs/UTM zones
+    aoi_codes = samples["aoi"].astype("category").cat.codes.to_numpy()
+    samples["aoi_x"] = samples["x"].to_numpy() + aoi_codes * 1e9
+    samples["aoi_y"] = samples["y"].to_numpy()
+
+    return samples
+
+
+def buffered_block_splits(
+    samples: pd.DataFrame,
+    n_splits: int,
+    buffer_m: float,
+    seed: int
+) -> list[tuple[np.ndarray, np.ndarray]]:
+    "Stratified block k-fold: training pixels within `buffer_m` of any validation pixel are dropped."
+    
+    splitter = StratifiedGroupKFold(
+        n_splits=n_splits,
+        shuffle=True,
+        random_state=seed
+    )
+
+    coords = samples[["aoi_x", "aoi_y"]].to_numpy()
+    splits = []
+
+    for training_indices, validation_indices in splitter.split(
+        samples, 
+        samples["label"], 
+        groups=samples["block"]
+    ):
+        if buffer_m > 0:
+            distances, _ = KDTree(coords[validation_indices]).query(
+                coords[training_indices], k=1, 
+                distance_upper_bound=buffer_m
+            )
+            training_indices = training_indices[np.isinf(distances)]
+        splits.append((training_indices, validation_indices))
+    
+    return splits
+
+
+def leave_one_aoi_splits():
+    ...
+
+
+def make_inner_splits():
     ...

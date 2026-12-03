@@ -10,94 +10,104 @@ from geocube.api.core import make_geocube
 from ml_config import AOI
 
 BAND_NAMES = ['coastal_blue', 'blue', 'green', 'green_ii', 'yellow', 'red', 'red_edge', 'nir']
+POSITIVE_CLASS_LABEL = 1  # mangrove; 0 = terrestrial / other dense forest
+TEXTURE_WINDOW_SIZE = 5  # pixels per side of the moving window used for local texture
+TEXTURE_MINIMUM_VALID_PIXELS = 13  # more than half of the 5 x 5 window must be valid
+AOI_COORDINATE_OFFSET_METERS = 1e9  # keeps AOIs far apart so neighbour searches never cross AOIs
+NON_FEATURE_COLS = {"aoi", "x", "y", "label", "block", "aoi_separated_x", "aoi_separated_y"}
 
 
 def load_image(aoi: AOI) -> xr.DataArray:
     """Open a multi-band raster lazily-ish as (band, y, x) float32 reflectance with NaN nodata."""
     
-    da = rxr.open_rasterio(aoi.image_path, masked=True, chunks=True).astype('float32') * aoi.scale
+    image = rxr.open_rasterio(aoi.image_path, masked=True, chunks=True).astype('float32') * aoi.sr_scale
     
-    if da.sizes['band'] != len(BAND_NAMES):
-        raise ValueError(f"{aoi.name}: expected {len(BAND_NAMES)} bands, got {da.sizes['band']}")
+    if image.sizes['band'] != len(BAND_NAMES):
+        raise ValueError(f"{aoi.name}: expected {len(BAND_NAMES)} bands, got {image.sizes['band']}")
 
-    if not da.rio.crs.is_projected:
+    if not image.rio.crs.is_projected:
         raise ValueError(f"{aoi.name}: reproject to a metric CRS (e.g., UTM) first; "
                          "blocks and buffers are defined in meters.")
 
-    return da.assign_coords(band=BAND_NAMES)
+    return image.assign_coords(band=BAND_NAMES)
 
 
-def rasterize_labels(aoi: AOI, template: xr.DataArray) -> xr.DataArray:
+def rasterize_labels(aoi: AOI, template_image: xr.DataArray) -> xr.DataArray:
     """Burn labelled points/polygons onto the image grid -> (y, x) array of {1, 0, NaN}."""
 
-    gdf = gpd.read_file(aoi.labels_path).to_crs(template.rio.crs)
-    ref = template.isel(band=0, drop=True)
+    label_samples = gpd.read_file(aoi.labels_path).to_crs(template_image.rio.crs)
+    reference_grid = template_image.isel(band=0, drop=True)
 
     # Use geocube package to rasterize points onto an image
-    cube = make_geocube(
-        vector_data=gdf,
+    rasterized = make_geocube(
+        vector_data=label_samples,
         measurements=[aoi.label_col],
-        like=ref,
+        like=reference_grid,
         fill=np.nan
     )
 
-    lab = cube[aoi.label_col].astype("float32")
+    label_raster = rasterized[aoi.label_col].astype("float32")
 
     # Guard against float-coordinate jitter between geocube output and the image grid
-    return lab.assign_coords(x=ref.x, y=ref.y) if lab.shape == ref.shape else lab.interp_like(ref)
+    if label_raster.shape == reference_grid.shape:
+        return label_raster.assign_coords(x=reference_grid.x, y=reference_grid.y)
+    return label_raster.interp_like(reference_grid, method="nearest")
 
 
-def _nd(a: xr.DataArray, b: xr.DataArray) -> xr.DataArray:
-    return (a - b) / (a + b)
+def normalized_difference(first_band: xr.DataArray, second_band: xr.DataArray) -> xr.DataArray:
+    return (first_band - second_band) / (first_band + second_band)
 
 
 def build_features(
-    img: xr.DataArray,
+    image: xr.DataArray,
     mangrove_indices: bool = True,
     use_texture: bool = True,
     scene_standardize: bool = False
 ) -> xr.DataArray:
     """Return (band, y, x) stack of raw bands + indices (+ simple texture)."""
 
-    c, b, g, g2, y, r, re, n = (img.sel(band=k, drop=True) for k in BAND_NAMES)
-    raw_bands = [c, b, g, g2, y, r, re, n]
+    raw_bands = (image.sel(band=k, drop=True) for k in BAND_NAMES)
 
     # First set of features: spectral bands
-    feats = {band_name: band_da for band_name, band_da in zip(BAND_NAMES, raw_bands)}
+    features = {band_name: band_da for band_name, band_da in zip(BAND_NAMES, raw_bands)}
 
     # Additional set of features: spectral indices
-    feats |= {
-        'ndvi': _nd(n, r),
-        'gndvi': _nd(n, g),
-        'ndwi': _nd(g, n),
-        'ndre': _nd(n, re),
-        'evi2': 2.5 * (n - r) / (n + 2.4 * r + 1.0),
-        'vari': (g - r) / (g + r - b),
+    features |= {
+        'ndvi': normalized_difference(features['nir'], features['red']),
+        'gndvi': normalized_difference(features['nir'], features['green']),
+        'ndwi': normalized_difference(features['green'], features['nir']),
+        'evi2': 2.5 * (features['nir'] - features['red']) / (features['nir'] + 2.4 * features['red'] + 1.0),
+        'vari': (features['green'] - features['red']) / (features['green'] + features['red'] - features['blue']),
         'brightness': xr.concat(raw_bands, dim='_stack').sum(dim='_stack'),
     }
 
     # Additional set of features: mangrove-specific indices from literature
     if mangrove_indices:
-        feats |= {
-            'cmri': feats['ndvi'] - feats['ndwi'],
-            'mmri': _nd(
-                np.abs(feats['ndwi']), 
-                np.abs(feats['ndvi'])
+        features |= {
+            'cmri': features['ndvi'] - features['ndwi'],
+            'mmri': normalized_difference(
+                np.abs(features['ndwi']), 
+                np.abs(features['ndvi'])
             ),
             'mvdi': (
-                ((re - r) * (n + r))
-                / ((n - re) * (n - r))
+                ((features['red_edge'] - features['red']) * (features['nir'] + features['red']))
+                / ((features['nir'] - features['red_edge']) * (features['nir'] - features['red']))
             )
         }
 
     if use_texture: # local std in a 5x5 window: cheap proxy for canopy roughness
-        for k in ('nir', 'ndvi'):
-            feats[f'{k}_std5'] = feats[k].rolling(x=5, y=5, center=True, min_periods=13).std()
+        for nd in ('nir', 'ndvi'):
+            features[f'{nd}_std5'] = features[nd].rolling(
+                x=TEXTURE_WINDOW_SIZE, 
+                y=TEXTURE_WINDOW_SIZE, 
+                center=True, 
+                min_periods=TEXTURE_MINIMUM_VALID_PIXELS
+            ).std()
 
-    stack = xr.concat(list(feats.values()), dim=pd.Index(list(feats), name='band'))
-    stack = stack.where(np.isfinite(stack)) # inf from zero-division -> NaN
+    feature_stack = xr.concat(list(features.values()), dim=pd.Index(list(features), name='band'))
+    feature_stack = feature_stack.where(np.isfinite(feature_stack)) # inf from zero-division -> NaN
     
     if scene_standardize:   # label-free, so can be applied identically to unseen scenes
-        stack = (stack - stack.mean(('x', 'y'))) / stack.std(('x', 'y'))
+        feature_stack = (feature_stack - feature_stack.mean(('x', 'y'))) / feature_stack.std(('x', 'y'))
 
-    return stack.rio.write_crs(img.rio.crs)
+    return feature_stack.rio.write_crs(img.rio.crs)
