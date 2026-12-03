@@ -4,7 +4,7 @@ import numpy as np
 import pandas as pd
 import xarray as xr
 
-from sklearn.model_selection import RandomizedSearchCV, StratifiedGroupKFold
+from sklearn.model_selection import StratifiedGroupKFold
 from scipy.spatial import KDTree
 from ml_config import AOI, Config
 

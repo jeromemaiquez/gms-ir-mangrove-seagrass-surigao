@@ -33,7 +33,7 @@ class Config:
     n_inner_splits: int = 5             # only used for "block"
     model_name: str = "rf"              # "rf" or "hgb"
     n_search_iterations: int = 20
-    n_rf_trees: int = 100
+    n_rf_trees: int = 300
     scoring: str = "average_precision"
     mangrove_indices: bool = True
     use_texture: bool = True
