@@ -1,3 +1,5 @@
+import logging
+
 import numpy as np
 import pandas as pd
 import xarray as xr
@@ -6,6 +8,7 @@ from sklearn.model_selection import RandomizedSearchCV, StratifiedGroupKFold
 from scipy.spatial import KDTree
 from ml_config import AOI, Config
 
+logger = logging.getLogger("spatial_validation")
 
 def sample_aoi(
     aoi: AOI,
@@ -106,9 +109,32 @@ def buffered_block_splits(
     return splits
 
 
-def leave_one_aoi_splits():
-    ...
+def leave_one_aoi_splits(samples: pd.DataFrame) -> list[tuple[np.ndarray, np.ndarray]]:
+    """Each AOI in `samples` serves once as the validation fold (disjoint scenes -> no buffer)."""
+
+    aoi_names = samples["aoi"].to_numpy()
+
+    splits = []
+    for validation_aoi in samples["aoi"].unique():
+        validation_indices = np.flatnonzero(aoi_names == validation_aoi)
+        training_indices = np.flatnonzero(aoi_names != validation_aoi)
+        splits.append((training_indices, validation_indices))
+
+    return splits
 
 
-def make_inner_splits():
-    ...
+def make_inner_splits(samples: pd.DataFrame, config: Config):
+    """Helper function that selects a split strategy based on configuration."""
+
+    if config.inner_scheme == "aoi":
+        if samples["aoi"].nunique() < 3:
+            logger.warning("Fewer than 3 training AOIs; falling back to buffered block splits.")
+        else:
+            return leave_one_aoi_splits(samples)
+    
+    return buffered_block_splits(
+        samples, 
+        config.n_inner_splits, 
+        config.buffer_m,
+        config.seed
+    )
