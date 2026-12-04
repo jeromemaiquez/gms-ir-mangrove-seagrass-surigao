@@ -1,12 +1,14 @@
 import numpy as np
 import pandas as pd
 
+import joblib
 import logging
 logger = logging.getLogger("spatial_validation")
 
 from ml_config import AOI, Config
 import data_prep
 import split_prep
+import model_train
 
 NON_FEATURE_COLS = {"aoi", "x", "y", "label", "block", "aoi_separated_x", "aoi_separated_y"}
 
@@ -72,5 +74,33 @@ def summarize_results(fold_results: pd.DataFrame) -> pd.DataFrame:
 
     return summary
 
-def fit_final_model():
-    ... 
+def fit_final_model(balanced_samples: pd.DataFrame, config: Config):
+    """Refit on ALL AOIs (tuned by leave-one-AOI-out) for deployment on genuinely new scenes."""
+
+    inner_splits = split_prep.make_inner_splits(balanced_samples, config)
+    estimator, best_parameters, inner_validation_score = model_train.tune_model(
+        balanced_samples, config.feature_cols, inner_splits, config
+    )
+
+    out_of_fold_probs, out_of_fold_labels = model_train.out_of_fold_probabilities(
+        estimator, balanced_samples[config.feature_cols].to_numpy(),
+        balanced_samples['label'].to_numpy(), inner_splits
+    )
+
+    threshold = model_train.pick_threshold(out_of_fold_probs, out_of_fold_labels)
+
+    joblib.dump({
+            'model': estimator,
+            'threshold': threshold,
+            'features': config.feature_cols,
+            'parameters': best_parameters,
+            'config': {name: str(value) for name, value in vars(config).items()},
+        },
+        config.out_dir / 'final_model.joblib'
+    )
+
+    logger.info("Final model saved (threshold %.2f, inner validation %s %.3f)",
+                threshold, config.scoring, inner_validation_score)
+    
+    return estimator, threshold
+
