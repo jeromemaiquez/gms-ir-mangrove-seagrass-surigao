@@ -53,9 +53,24 @@ def run_leave_one_aoi_out():
     ...
 
 
-def summarize_results():
-    ...
+def summarize_results(fold_results: pd.DataFrame) -> pd.DataFrame:
+    """Summarizes all results into one DataFrame."""
+    
+    metric_names = [
+        "precision", 
+        "recall",
+        "f1_score",
+        "iou",
+        "balanced_accuracy",
+        "mcc",
+        "roc_auc",
+        "pr_auc"
+    ]
 
+    summary = fold_results[metric_names].agg(["mean", "std", "min", "max"]).T
+    summary["worst_aoi"] = [fold_results.loc[fold_results[name].idxmin(), "test_aoi"] for name in metric_names]
+
+    return summary
 
 def fit_final_model():
     ... 
