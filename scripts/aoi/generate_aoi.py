@@ -27,7 +27,7 @@ con.execute('INSTALL spatial; LOAD spatial;')
 # Directories for plots & outputs
 work_dir = Path().resolve()
 plots_dir = work_dir / 'plots'
-output_dir = work_dir / 'output'
+output_dir = work_dir / 'output' / 'aoi_geojson'
 
 # Filepaths for ADM4 boundaries and S2Coast datasets
 fp_adm4 = Path(r"C:\\Users\\remot\Documents\\Jerome\\05_GIS_Data\\Vector Data\\Edge-Matched Global Subnational Boundaries\\adm4_polygons.parquet")
