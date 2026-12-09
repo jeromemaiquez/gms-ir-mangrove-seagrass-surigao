@@ -74,7 +74,7 @@ def build_features(
 
     # First set of features: spectral bands
     features = {band_name: band_da for band_name, band_da in zip(BAND_NAMES, raw_bands)}
-    print(features)
+    # print(features)
 
     # Additional set of features: spectral indices
     features |= {
@@ -83,7 +83,7 @@ def build_features(
         'ndwi': normalized_difference(features['green'], features['nir']),
         'evi2': 2.5 * (features['nir'] - features['red']) / (features['nir'] + 2.4 * features['red'] + 1.0),
         'vari': (features['green'] - features['red']) / (features['green'] + features['red'] - features['blue']),
-        'brightness': xr.concat(raw_bands, dim='_stack').sum(dim='_stack'),
+        'brightness': xr.concat(list(features.values()), dim='_stack').sum(dim='_stack'),
     }
 
     # Additional set of features: mangrove-specific indices from literature

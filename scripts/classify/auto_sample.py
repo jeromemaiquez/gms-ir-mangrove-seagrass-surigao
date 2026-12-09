@@ -39,12 +39,17 @@ def align_to_reference_grid(raster: xr.DataArray, reference_grid: xr.DataArray) 
 def land_cover_class_mask(config: Config, class_values: tuple, reference_grid: xr.DataArray) -> np.ndarray:
     """Boolean (y, x) array: True where the land cover polygons of 'class_values' cover a pixel.
     Each class group is rasterized on its own, so string or integer class codes both work."""
- 
-    footprint = gpd.GeoSeries([box(*reference_grid.rio.bounds())], crs=reference_grid.rio.crs)
-    valid_mask = reference_grid.notnull().values
 
-    if (reference_grid.rio.nodata is not None) and (not np.isnan(reference_grid.rio.nodata)):
-        valid_mask &= reference_grid.values != reference_grid.rio.nodata
+    template = reference_grid.rio.reproject(config.land_cover_crs)
+ 
+    footprint = gpd.GeoSeries(
+        [box(*template.rio.bounds())], 
+        crs=template.rio.crs
+    )
+    valid_mask = template.notnull().values
+
+    if (template.rio.nodata is not None) and (not np.isnan(template.rio.nodata)):
+        valid_mask &= template.values != template.rio.nodata
 
     # valid_geoms = [shape(geom) for geom, val in shapes(
     #     valid_mask.astype(np.uint8), mask=valid_mask, transform=reference_grid.rio.transform()

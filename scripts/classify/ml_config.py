@@ -48,6 +48,7 @@ class Config:
     candidate_oversampling_factor: float = 4.0  # candidates drawn before distance thinning
     n_edge_erosion_pixels: int = 1              # shrink class masks to avoid mixed pixels
     land_cover_path: Path | None = None
+    land_cover_crs: str = 'ESRI:102457'
     land_cover_class_col: str = 'ENR_CLCODE' 
     land_cover_mangrove_values: tuple = ('01007',)
     land_cover_negative_values: tuple = ('01001', '01004', '01010', '01013', '01014', '01015', '01016', '01017', '01019', '01020')

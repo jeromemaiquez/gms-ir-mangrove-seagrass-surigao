@@ -26,7 +26,7 @@ con.execute('INSTALL spatial; LOAD spatial;')
 
 # Directories for plots & outputs
 work_dir = Path().resolve()
-plots_dir = work_dir / 'plots'
+plots_dir = work_dir / 'plots' / 'aoi'
 output_dir = work_dir / 'output' / 'aoi_geojson'
 
 # Filepaths for ADM4 boundaries and S2Coast datasets
