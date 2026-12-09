@@ -5,16 +5,16 @@ import joblib
 import logging
 logger = logging.getLogger("spatial_validation")
 
-from ml_config import AOI, Config
-import data_prep
-import split_prep
-import model_train
-import inference
+from scripts.classify.ml_config import AOI, Config
+from scripts.classify import data_prep, split_prep, model_train, inference, auto_sample
 
 NON_FEATURE_COLS = {"aoi", "x", "y", "label", "block", "aoi_separated_x", "aoi_separated_y"}
 
 def prepare_data(aois: list[AOI], config: Config):
     """Load every AOI once; return features (dict), balanced + natural pixel tables."""
+    
+    if config.auto_generate_labels:
+        auto_sample.validate_label_generation_config(config)
     
     random_generator = np.random.default_rng(config.seed)
     features_by_aoi, balanced_dfs, natural_dfs = {}, [], []
@@ -24,9 +24,18 @@ def prepare_data(aois: list[AOI], config: Config):
 
         image = data_prep.load_image(aoi)
         features = data_prep.build_features(image, config.mangrove_indices, config.use_texture, config.scene_standardize)
-        labels = data_prep.rasterize_labels(aoi, image)
 
-        balanced, natural = split_prep.sample_aoi(aoi, features, labels, config, random_generator)
+        if config.auto_generate_labels:
+            label_raster = auto_sample.build_label_raster_from_datasets(aoi, image, config)
+            points = auto_sample.generate_points(label_raster, config, random_generator)
+            auto_sample.save_points_for_inspection(
+                points, image.rio.crs, config.out_dir / f'auto_samples_{aoi.name}.gpkg'
+            )
+            balanced, natural = auto_sample.sample_aoi_from_points(aoi, features, points, config, random_generator)
+        
+        else:
+            labels = data_prep.rasterize_labels(aoi, image)
+            balanced, natural = split_prep.sample_aoi(aoi, features, labels, config, random_generator)
         
         balanced_dfs.append(balanced)
         natural_dfs.append(natural)
@@ -77,7 +86,7 @@ def run_leave_one_aoi_out(features_by_aoi, balanced_samples: pd.DataFrame, natur
         test_labels = test_samples['label'].to_numpy()
 
         fold_metrics = model_train.compute_metrics(test_labels, test_probabilities, threshold)
-        fold_metrics.update(block_bootstrap_confidence_intervals(
+        fold_metrics.update(model_train.block_bootstrap_confidence_intervals(
             test_samples, test_probabilities, threshold, config.n_bootstrap_reps, config.seed
         ))
         fold_metrics.update(
@@ -96,7 +105,6 @@ def run_leave_one_aoi_out(features_by_aoi, balanced_samples: pd.DataFrame, natur
             inference.write_maps(probability_raster, threshold, config.out_dir / f"held_out{test_aoi}")
 
     return pd.DataFrame(fold_results)
-
 
 
 def summarize_results(fold_results: pd.DataFrame) -> pd.DataFrame:

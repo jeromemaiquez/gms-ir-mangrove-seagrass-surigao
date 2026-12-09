@@ -6,7 +6,7 @@ import xarray as xr
 
 from sklearn.model_selection import StratifiedGroupKFold
 from scipy.spatial import KDTree
-from ml_config import AOI, Config
+from scripts.classify.ml_config import AOI, Config
 
 logger = logging.getLogger("spatial_validation")
 
@@ -32,9 +32,9 @@ def sample_aoi(
 
     balanced_indices = np.concatenate[(
         random_generator.choice(
-            valid_indices[valid_labels == class_label]),
-            size=min(config.n_per_class_train, int((valid_labels == class_label).sum())
-        ),
+            valid_indices[valid_labels == class_label],
+            size=min(config.n_per_class_train, int((valid_labels == class_label).sum()))
+        )
         for class_label in (0, 1) if (valid_labels == class_label).any()
     )]
 

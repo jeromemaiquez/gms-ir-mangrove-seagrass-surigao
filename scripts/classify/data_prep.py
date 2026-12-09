@@ -7,7 +7,7 @@ import rioxarray as rxr
 
 from geocube.api.core import make_geocube
 
-from ml_config import AOI
+from scripts.classify.ml_config import AOI
 
 BAND_NAMES = ['coastal_blue', 'blue', 'green', 'green_ii', 'yellow', 'red', 'red_edge', 'nir']
 POSITIVE_CLASS_LABEL = 1  # mangrove; 0 = terrestrial / other dense forest
@@ -20,7 +20,7 @@ NON_FEATURE_COLS = {"aoi", "x", "y", "label", "block", "aoi_separated_x", "aoi_s
 def load_image(aoi: AOI) -> xr.DataArray:
     """Open a multi-band raster lazily-ish as (band, y, x) float32 reflectance with NaN nodata."""
     
-    image = rxr.open_rasterio(aoi.image_path, masked=True, chunks=True).astype('float32') * aoi.sr_scale
+    image = rxr.open_rasterio(aoi.image_path, masked=True).astype('float32') * aoi.sr_scale
     
     if image.sizes['band'] != len(BAND_NAMES):
         raise ValueError(f"{aoi.name}: expected {len(BAND_NAMES)} bands, got {image.sizes['band']}")
@@ -35,6 +35,9 @@ def load_image(aoi: AOI) -> xr.DataArray:
 def rasterize_labels(aoi: AOI, template_image: xr.DataArray) -> xr.DataArray:
     """Burn labelled points/polygons onto the image grid -> (y, x) array of {1, 0, NaN}."""
 
+    if aoi.labels_path is None:
+        raise ValueError(f'{aoi.name}: labels_path is required unless '
+                         'config.auto_generate_labels is True')
     label_samples = gpd.read_file(aoi.labels_path).to_crs(template_image.rio.crs)
     reference_grid = template_image.isel(band=0, drop=True)
 
@@ -67,9 +70,11 @@ def build_features(
     """Return (band, y, x) stack of raw bands + indices (+ simple texture)."""
 
     raw_bands = (image.sel(band=k, drop=True) for k in BAND_NAMES)
+    # print(list(raw_bands))
 
     # First set of features: spectral bands
     features = {band_name: band_da for band_name, band_da in zip(BAND_NAMES, raw_bands)}
+    print(features)
 
     # Additional set of features: spectral indices
     features |= {
@@ -110,4 +115,4 @@ def build_features(
     if scene_standardize:   # label-free, so can be applied identically to unseen scenes
         feature_stack = (feature_stack - feature_stack.mean(('x', 'y'))) / feature_stack.std(('x', 'y'))
 
-    return feature_stack.rio.write_crs(img.rio.crs)
+    return feature_stack.rio.write_crs(image.rio.crs)
