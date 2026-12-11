@@ -15,12 +15,12 @@ from pathlib import Path
 import logging
 logger = logging.getLogger("spatial_validation")
 
-from scripts.classify.ml_config import AOI, Config
+from ml_config import AOI, Config
 
 
 def validate_label_generation_config(config: Config) -> None:
     if config.land_cover_path is None or config.mangrove_raster_path is None:
-        raise ValueError('auto_generate_labels needs land_cover_path ad mangrove_raster_path')
+        raise ValueError('auto_generate_labels needs land_cover_path and mangrove_raster_path')
     if not config.land_cover_mangrove_values or not config.land_cover_negative_values:
         raise ValueError('auto_generate_labels needs land_cover_mangrove_values and '
                          'land_cover_negative_values (the negative class must be explicit)')

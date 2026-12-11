@@ -1,0 +1,22 @@
+[
+    {
+        "name": "Hinatuan",
+        "image_path": "C:\\Users\\remot\\Documents\\Jerome\\03_Independent_Research\\20260630 Mangrove and Seagrass Monitoring\\03_Data_management\\01_Raw_data\\Rasters\\Hinatuan-SurigaoDelSur_PlanetScope8band_20210729\\composite_file_format.tif"
+    },
+    {
+        "name": "Zamboanga City",
+        "image_path": "C:\\Users\\remot\\Documents\\Jerome\\03_Independent_Research\\20260630 Mangrove and Seagrass Monitoring\\03_Data_management\\01_Raw_data\\Rasters\\ZamboangaCity-ZamboangaDelSur_PlanetScope8band_20210522\\composite.tif"
+    },
+    {
+        "name": "Roxas City",
+        "image_path": "C:\\Users\\remot\\Documents\\Jerome\\03_Independent_Research\\20260630 Mangrove and Seagrass Monitoring\\03_Data_management\\01_Raw_data\\Rasters\\RoxasCity-Capiz_PlanetScope8band_20240408\\composite.tif"
+    },
+    {
+        "name": "Busuanga",
+        "image_path": "C:\\Users\\remot\\Documents\\Jerome\\03_Independent_Research\\20260630 Mangrove and Seagrass Monitoring\\03_Data_management\\01_Raw_data\\Rasters\\Busuanga-Palawan_PlanetScope8band_20240421\\composite_clip.tif"
+    },
+    {
+        "name": "Infanta",
+        "image_path": "C:\\Users\\remot\\Documents\\Jerome\\03_Independent_Research\\20260630 Mangrove and Seagrass Monitoring\\03_Data_management\\01_Raw_data\\Rasters\\Infanta-Quezon_PlanetScope8band_20210903\\composite.tif"
+    }
+]

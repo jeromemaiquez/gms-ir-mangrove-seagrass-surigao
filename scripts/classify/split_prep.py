@@ -6,7 +6,7 @@ import xarray as xr
 
 from sklearn.model_selection import StratifiedGroupKFold
 from scipy.spatial import KDTree
-from scripts.classify.ml_config import AOI, Config
+from ml_config import AOI, Config
 
 logger = logging.getLogger("spatial_validation")
 

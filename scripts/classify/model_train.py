@@ -15,7 +15,7 @@ from sklearn.metrics import (
     roc_auc_score,
 )
 
-from scripts.classify.ml_config import AOI, Config
+from ml_config import AOI, Config
 
 
 def get_model_and_parameter_grid(model_name: str, seed: int, n_rf_trees: int = 300):

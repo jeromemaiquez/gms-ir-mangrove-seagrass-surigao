@@ -23,7 +23,7 @@ class Config:
     """
     Configuration settings for model training and testing.
     """
-    out_dir: Path = Path("output/cv_results")
+    out_dir: Path = Path("output/model_outputs")
     seed: int = 42
     n_per_class_train: int = 500                # px per AOI, balanced sample used for training/tuning
     n_test_max: int = 5_000                     # px per AOI, natural-prevalence sample used for testing

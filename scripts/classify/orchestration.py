@@ -5,8 +5,8 @@ import joblib
 import logging
 logger = logging.getLogger("spatial_validation")
 
-from scripts.classify.ml_config import AOI, Config
-from scripts.classify import data_prep, split_prep, model_train, inference, auto_sample
+from ml_config import AOI, Config
+import data_prep, split_prep, model_train, inference, auto_sample
 
 NON_FEATURE_COLS = {"aoi", "x", "y", "label", "block", "aoi_separated_x", "aoi_separated_y"}
 

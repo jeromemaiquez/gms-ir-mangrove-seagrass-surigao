@@ -7,7 +7,7 @@ import rioxarray as rxr
 
 from geocube.api.core import make_geocube
 
-from scripts.classify.ml_config import AOI
+from ml_config import AOI
 
 BAND_NAMES = ['coastal_blue', 'blue', 'green', 'green_ii', 'yellow', 'red', 'red_edge', 'nir']
 POSITIVE_CLASS_LABEL = 1  # mangrove; 0 = terrestrial / other dense forest

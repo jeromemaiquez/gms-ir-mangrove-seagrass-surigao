@@ -3,8 +3,8 @@ from pathlib import Path
 import json
 import logging
 
-from scripts.classify.ml_config import AOI, Config
-from scripts.classify import orchestration
+from ml_config import AOI, Config
+import orchestration
 
 
 def parse_args():
@@ -15,6 +15,12 @@ def parse_args():
     argument_parser.add_argument('--model', default='random_forest',
         choices=['random_forest', 'hist_gradient_boosting'])
     argument_parser.add_argument('--inner', default='aoi', choices=['aoi', 'block'])
+    argument_parser.add_argument('--auto-generate-labels', type=bool, default=False, 
+                                 help='If True, automatically generates labeled samples from specified datasets for land & mangrove cover.')
+    argument_parser.add_argument('--land-cover-path', type=Path, default=None,
+                                 help='Path to land cover for label generation.')
+    argument_parser.add_argument('--mangrove-raster-path', type=Path, default=None,
+                                 help='Path to mangrove cover for label generation.')
 
     arguments = argument_parser.parse_args()
     return arguments
@@ -40,6 +46,16 @@ if __name__ == '__main__':
     logging.basicConfig(level=logging.INFO, format='%(asctime)s %(levelname)s %(message)s')
     
     aoi_entries = json.loads(arguments.aoi_json.read_text())
-    aois = [AOI(**{**entry, 'image_path': Path(entry['image_path']), 'labels_path': Path(entry['labels_path'])}) for entry in aoi_entries]
+    aois = [AOI(**{**entry, 'image_path': Path(entry['image_path']), 'labels_path': Path(entry['labels_path']) if "labels_path" in entry else None}) for entry in aoi_entries]
 
-    main(aois, Config(out_dir=arguments.out_dir, model_name=arguments.model, inner_scheme=arguments.inner))
+    config_params = {
+        'model_name': arguments.model, 
+        'inner_scheme': arguments.inner,
+        'auto_generate_labels': arguments.auto_generate_labels,
+        'land_cover_path': arguments.land_cover_path,
+        'mangrove_raster_path': arguments.mangrove_raster_path
+    }
+    if hasattr(arguments, 'out_dir'):
+        config_params['out_dir'] = arguments.out_dir
+
+    main(aois, Config(**config_params))
