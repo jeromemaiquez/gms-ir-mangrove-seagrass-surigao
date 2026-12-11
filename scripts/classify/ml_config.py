@@ -24,6 +24,7 @@ class Config:
     Configuration settings for model training and testing.
     """
     out_dir: Path = Path("output/model_outputs")
+    interim_dir: Path = Path("interim")
     seed: int = 42
     n_per_class_train: int = 500                # px per AOI, balanced sample used for training/tuning
     n_test_max: int = 5_000                     # px per AOI, natural-prevalence sample used for testing
@@ -40,6 +41,7 @@ class Config:
     scene_standardize: bool = False             # per-scene z-score (label-free, usable at deployment)
     n_bootstrap_reps: int = 300                 # block-bootstrap replicates for test-metric CIs
     write_test_maps: bool = True        
+    chunk_size_pixels: int | None = None        # None: read whole image; e.g. 1024 = lazy dask chunks
     feature_cols: list[str] = field(default_factory=list)   # filled after building
     # --- automatic label generation from reference dataset
     auto_generate_labels: bool = False

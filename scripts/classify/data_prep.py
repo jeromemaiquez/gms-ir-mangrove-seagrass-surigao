@@ -17,10 +17,13 @@ AOI_COORDINATE_OFFSET_METERS = 1e9  # keeps AOIs far apart so neighbour searches
 NON_FEATURE_COLS = {"aoi", "x", "y", "label", "block", "aoi_separated_x", "aoi_separated_y"}
 
 
-def load_image(aoi: AOI) -> xr.DataArray:
+def load_image(aoi: AOI, chunk_size_pixels: int | None = None) -> xr.DataArray:
     """Open a multi-band raster lazily-ish as (band, y, x) float32 reflectance with NaN nodata."""
     
-    image = rxr.open_rasterio(aoi.image_path, masked=True).astype('float32') * aoi.sr_scale
+    chunks = ({'band': -1, 'y': chunk_size_pixels, 'x': chunk_size_pixels}
+              if chunk_size_pixels else None)
+    
+    image = rxr.open_rasterio(aoi.image_path, masked=True, chunks=chunks).astype('float32') * aoi.sr_scale
     
     if image.sizes['band'] != len(BAND_NAMES):
         raise ValueError(f"{aoi.name}: expected {len(BAND_NAMES)} bands, got {image.sizes['band']}")
@@ -113,6 +116,11 @@ def build_features(
     feature_stack = feature_stack.where(np.isfinite(feature_stack)) # inf from zero-division -> NaN
     
     if scene_standardize:   # label-free, so can be applied identically to unseen scenes
-        feature_stack = (feature_stack - feature_stack.mean(('x', 'y'))) / feature_stack.std(('x', 'y'))
+        band_mean = feature_stack.mean(('x', 'y')).compute()
+        band_std = feature_stack.std(('x', 'y')).compute()
+        feature_stack = (feature_stack - band_mean) / band_std
+
+    if feature_stack.chunks is not None:
+        feature_stack = feature_stack.chunk({'band': -1})
 
     return feature_stack.rio.write_crs(image.rio.crs)

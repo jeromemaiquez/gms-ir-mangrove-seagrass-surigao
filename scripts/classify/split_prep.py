@@ -10,7 +10,7 @@ from ml_config import AOI, Config
 
 logger = logging.getLogger("spatial_validation")
 
-def sample_aoi(
+def sample_aoi_deprecated(
     aoi: AOI,
     features: xr.DataArray,
     labels: xr.DataArray,
@@ -57,6 +57,62 @@ def sample_aoi(
         return df
 
     return build_df(balanced_indices), build_df(natural_indices)
+
+
+def sample_aoi(
+    aoi: AOI,
+    features: xr.DataArray,
+    labels: xr.DataArray,
+    config: Config,
+    random_generator: np.random.Generator
+) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """
+    Returns (balanced_df, natural_df) for one AOI.
+        balanced_df : equal pixels per class (capped) -> training / inner validation
+        natural_df  : random labeleld pixels, true class mix -> outer TEST metrics
+    Columns: aoi, x, y, label, <features...>
+    """
+
+    # 1) Which pixels are usable? A small (y, x) boolean raster, evaluated per chunk
+    features_present = features.notnull().all("band").compute().values
+    label_values = labels.values
+    row_indices, col_indices = np.nonzero(np.isfinite(label_values) & features_present)
+    valid_labels = label_values[row_indices, col_indices].astype(int)
+
+    # 2) Choose pixels from the labels aone; no feature values have been read yet
+    balanced_positions = np.concatenate([
+        random_generator.choice(
+            np.flatnonzero(valid_labels == class_label),
+            size=min(config.n_per_class_train, int((valid_labels == class_label).sum())),
+            replace=False
+        )
+        for class_label in (0, 1) if (valid_labels == class_label).any()
+    ])
+
+    natural_positions = random_generator.choice(
+        row_indices.size, size=min(config.n_test_max, row_indices.size), replace=False
+    )
+
+    # 3) Read feature values only at the chosen pixels (pointwise lookup across chunks)
+    def build_df(selected_positions: np.ndarray) -> pd.DataFrame:
+        subset = features.isel(
+            y=xr.DataArray(row_indices[selected_positions], dims='pixel'),
+            x=xr.DataArray(col_indices[selected_positions], dims='pixel')
+        )
+
+        df = pd.DataFrame(
+            subset.transpose('pixel', 'band').values,
+            columns=[str(name) for name in subset['band'].values]
+        )
+
+        df.insert(0, 'label', valid_labels[selected_positions])
+        df.insert(0, 'y', subset['y'].values)
+        df.insert(0, 'x', subset['x'].values)
+        df.insert(0, 'aoi', aoi.name)
+
+        return df
+
+    return build_df(balanced_positions), build_df(natural_positions)
 
 
 def assign_blocks(samples: pd.DataFrame, block_size_m: float) -> pd.DataFrame:

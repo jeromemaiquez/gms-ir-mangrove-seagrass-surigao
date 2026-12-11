@@ -22,7 +22,7 @@ def prepare_data(aois: list[AOI], config: Config):
     for aoi in aois:
         logger.info('Loading %s', aoi.name)
 
-        image = data_prep.load_image(aoi)
+        image = data_prep.load_image(aoi, config.chunk_size_pixels)
         features = data_prep.build_features(image, config.mangrove_indices, config.use_texture, config.scene_standardize)
 
         if config.auto_generate_labels:

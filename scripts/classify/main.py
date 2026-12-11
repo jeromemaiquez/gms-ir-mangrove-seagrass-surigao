@@ -11,16 +11,18 @@ def parse_args():
     argument_parser = argparse.ArgumentParser()
     argument_parser.add_argument('--aoi-json', type=Path, required=True, 
         help='JSON list: [{"name":...,"image_path":...,"labels_path":...,"label_col":"label", ...}]')
-    argument_parser.add_argument('--output-directory', type=Path, default=Path('validation_results'))
+    argument_parser.add_argument('--out-dir', type=Path, default=Path('output/model_outputs'))
     argument_parser.add_argument('--model', default='random_forest',
         choices=['random_forest', 'hist_gradient_boosting'])
     argument_parser.add_argument('--inner', default='aoi', choices=['aoi', 'block'])
     argument_parser.add_argument('--auto-generate-labels', type=bool, default=False, 
-                                 help='If True, automatically generates labeled samples from specified datasets for land & mangrove cover.')
+        help='If True, automatically generates labeled samples from specified datasets for land & mangrove cover.')
     argument_parser.add_argument('--land-cover-path', type=Path, default=None,
-                                 help='Path to land cover for label generation.')
+        help='Path to land cover for label generation.')
     argument_parser.add_argument('--mangrove-raster-path', type=Path, default=None,
-                                 help='Path to mangrove cover for label generation.')
+        help='Path to mangrove cover for label generation.')
+    argument_parser.add_argument('--chunk-size-pixels', type=int, default=None,
+        help='None: read whole image; e.g. 1024 = lazy dask chunks')
 
     arguments = argument_parser.parse_args()
     return arguments
@@ -53,9 +55,10 @@ if __name__ == '__main__':
         'inner_scheme': arguments.inner,
         'auto_generate_labels': arguments.auto_generate_labels,
         'land_cover_path': arguments.land_cover_path,
-        'mangrove_raster_path': arguments.mangrove_raster_path
+        'mangrove_raster_path': arguments.mangrove_raster_path,
+        'chunk_size_pixels': arguments.chunk_size_pixels
     }
     if hasattr(arguments, 'out_dir'):
-        config_params['out_dir'] = arguments.out_dir
+        config_params['out_dir'] = arguments.output_directory
 
     main(aois, Config(**config_params))
