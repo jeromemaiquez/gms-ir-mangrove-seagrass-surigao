@@ -56,7 +56,9 @@ def prepare_data(aois: list[AOI], config: Config):
         config.block_size_m
     )
 
-    config.feature_cols = [col for col in balanced_samples.columns if col not in NON_FEATURE_COLs]
+    config.feature_cols = [col for col in balanced_samples.columns if col not in NON_FEATURE_COLS]
+    config.feature_cols = [col for col in config.feature_cols if 'aoi' not in col]  # Remove new columns from block assignment
+    # print(config.feature_cols)
 
     return features_by_aoi, balanced_samples, natural_samples
 

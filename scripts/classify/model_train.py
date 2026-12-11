@@ -91,8 +91,8 @@ def out_of_fold_probabilities(
         )
 
         probabilities[validation_indices] = fitted_model.predict_proba(
-            feature_matrix[validation_indices][:, 1]
-        )
+            feature_matrix[validation_indices]
+        )[:, 1]
 
     has_prediction = np.isfinite(probabilities)
 
@@ -160,7 +160,7 @@ def block_bootstrap_confidence_intervals(
         )
 
         resampled_indices = np.concatenate(
-            [indices_by_block[block_names[position]]] for position in picked_positions
+            [indices_by_block[block_names[position]] for position in picked_positions]
         )
 
         if len(np.unique(labels[resampled_indices])) < 2:
