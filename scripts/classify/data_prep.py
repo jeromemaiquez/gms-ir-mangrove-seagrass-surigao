@@ -20,8 +20,8 @@ NON_FEATURE_COLS = {"aoi", "x", "y", "label", "block", "aoi_separated_x", "aoi_s
 def load_image(aoi: AOI, chunk_size_pixels: int | None = None) -> xr.DataArray:
     """Open a multi-band raster lazily-ish as (band, y, x) float32 reflectance with NaN nodata."""
     
-    chunks = ({'band': -1, 'y': chunk_size_pixels, 'x': chunk_size_pixels}
-              if chunk_size_pixels else None)
+    chunks = (None if chunk_size_pixels is None
+              else {"band": -1, "y": chunk_size_pixels, "x": chunk_size_pixels})
     
     image = rxr.open_rasterio(aoi.image_path, masked=True, chunks=chunks).astype('float32') * aoi.sr_scale
     
@@ -60,8 +60,21 @@ def rasterize_labels(aoi: AOI, template_image: xr.DataArray) -> xr.DataArray:
     return label_raster.interp_like(reference_grid, method="nearest")
 
 
+def safe_divide(numerator: xr.DataArray, denominator: xr.DataArray) -> xr.DataArray:
+    """Division that gives NaN, without any warning, wherever the denominator is zero.
+    
+    Why not use xarray? xarray silences divide-by-zero warnings only for in-memory arrays.
+    With dask-backed (chunked) arrays the division runs later, inside dask worker threads, where
+    that protection no longer applies, so every chunk containing a zero would warn."""
+
+    # return numerator / denominator.where(denominator != 0)
+    with np.errstate(divide='ignore', invalid='ignore'):
+        return numerator / denominator
+
+
 def normalized_difference(first_band: xr.DataArray, second_band: xr.DataArray) -> xr.DataArray:
-    return (first_band - second_band) / (first_band + second_band)
+    # return (first_band - second_band) / (first_band + second_band)
+    return safe_divide(first_band - second_band, first_band + second_band)
 
 
 def build_features(
@@ -82,11 +95,13 @@ def build_features(
     # Additional set of features: spectral indices
     features |= {
         'ndvi': normalized_difference(features['nir'], features['red']),
-        'gndvi': normalized_difference(features['nir'], features['green']),
+        # 'gndvi': normalized_difference(features['nir'], features['green']),
         'ndwi': normalized_difference(features['green'], features['nir']),
-        'evi2': 2.5 * (features['nir'] - features['red']) / (features['nir'] + 2.4 * features['red'] + 1.0),
-        'vari': (features['green'] - features['red']) / (features['green'] + features['red'] - features['blue']),
-        'brightness': xr.concat(list(features.values()), dim='_stack').sum(dim='_stack'),
+        # 'evi2': 2.5 * (features['nir'] - features['red']) / (features['nir'] + 2.4 * features['red'] + 1.0),
+        # 'evi2': safe_divide(2.5 * (features['nir'] - features['red']), features['nir'] + 2.4 * features['red'] + 1.0),
+        # 'vari': (features['green'] - features['red']) / (features['green'] + features['red'] - features['blue']),
+        'vari': safe_divide(features['green'] - features['red'], features['green'] + features['red'] - features['blue']),
+        # 'brightness': xr.concat(list(features.values()), dim='_stack').sum(dim='_stack'),
     }
 
     # Additional set of features: mangrove-specific indices from literature
@@ -97,9 +112,9 @@ def build_features(
                 np.abs(features['ndwi']), 
                 np.abs(features['ndvi'])
             ),
-            'mvdi': (
-                ((features['red_edge'] - features['red']) * (features['nir'] + features['red']))
-                / ((features['nir'] - features['red_edge']) * (features['nir'] - features['red']))
+            'mvdi': safe_divide(
+                ((features['red_edge'] - features['red']) * (features['nir'] + features['red'])),
+                ((features['nir'] - features['red_edge']) * (features['nir'] - features['red']))
             )
         }
 
@@ -118,7 +133,7 @@ def build_features(
     if scene_standardize:   # label-free, so can be applied identically to unseen scenes
         band_mean = feature_stack.mean(('x', 'y')).compute()
         band_std = feature_stack.std(('x', 'y')).compute()
-        feature_stack = (feature_stack - band_mean) / band_std
+        feature_stack = safe_divide(feature_stack - band_mean, band_std)
 
     if feature_stack.chunks is not None:
         feature_stack = feature_stack.chunk({'band': -1})

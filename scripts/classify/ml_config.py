@@ -45,10 +45,10 @@ class Config:
     feature_cols: list[str] = field(default_factory=list)   # filled after building
     # --- automatic label generation from reference dataset
     auto_generate_labels: bool = False
-    point_density_per_sqkm: int = 300           # auto-generated label samples per square km
+    point_density_per_sqkm: int = 150           # auto-generated label samples per square km
     min_point_distance_m: int = 30              # minimum distance between auto-generated points
     candidate_oversampling_factor: float = 4.0  # candidates drawn before distance thinning
-    n_edge_erosion_pixels: int = 1              # shrink class masks to avoid mixed pixels
+    n_edge_erosion_pixels: int = 3              # shrink class masks to avoid mixed pixels
     land_cover_path: Path | None = None
     land_cover_crs: str = 'ESRI:102457'
     land_cover_class_col: str = 'ENR_CLCODE' 

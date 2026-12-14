@@ -104,7 +104,7 @@ def run_leave_one_aoi_out(features_by_aoi, balanced_samples: pd.DataFrame, natur
 
         if config.write_test_maps:
             probability_raster = inference.predict_probability_raster(estimator, features_by_aoi[test_aoi], feature_cols)
-            inference.write_maps(probability_raster, threshold, config.out_dir / f"held_out{test_aoi}")
+            inference.write_maps(probability_raster, threshold, config.out_dir / f"held_out_{test_aoi}")
 
     return pd.DataFrame(fold_results)
 

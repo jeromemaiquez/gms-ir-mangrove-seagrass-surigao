@@ -2,6 +2,23 @@ import argparse
 from pathlib import Path
 import json
 import logging
+import warnings
+
+warnings.filterwarnings(
+    'ignore', message='Use `@` matmul instead of `*` mul operator for matrx multiplication',
+    category=PendingDeprecationWarning, 
+    module='rioxarray'
+)
+
+warnings.filterwarnings(
+    "ignore", message=r"invalid value encountered in divide", category=RuntimeWarning,
+    # module=r"dask\.array\.numpy_compat"
+)
+
+warnings.filterwarnings(
+    'ignore', message=r'divide by zero encountered in divide', category=RuntimeWarning,
+    # module=r'dask\_task_spec'
+)
 
 from ml_config import AOI, Config
 import orchestration
@@ -23,6 +40,8 @@ def parse_args():
         help='Path to mangrove cover for label generation.')
     argument_parser.add_argument('--chunk-size-pixels', type=int, default=None,
         help='None: read whole image; e.g. 1024 = lazy dask chunks')
+    argument_parser.add_argument('--mangrove-indices', type=bool, default=True,
+        help='If True, includes mangrove-specific vegetation indices among input features.')
 
     arguments = argument_parser.parse_args()
     return arguments
@@ -56,9 +75,10 @@ if __name__ == '__main__':
         'auto_generate_labels': arguments.auto_generate_labels,
         'land_cover_path': arguments.land_cover_path,
         'mangrove_raster_path': arguments.mangrove_raster_path,
-        'chunk_size_pixels': arguments.chunk_size_pixels
+        'chunk_size_pixels': arguments.chunk_size_pixels,
+        'mangrove_indices': arguments.mangrove_indices
     }
     if hasattr(arguments, 'out_dir'):
-        config_params['out_dir'] = arguments.output_directory
+        config_params['out_dir'] = arguments.out_dir
 
     main(aois, Config(**config_params))

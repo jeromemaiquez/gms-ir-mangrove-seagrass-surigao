@@ -13,6 +13,7 @@ from geocube.api.core import make_geocube
 
 from pathlib import Path
 import logging
+
 logger = logging.getLogger("spatial_validation")
 
 from ml_config import AOI, Config
@@ -82,6 +83,7 @@ def mangrove_raster_mask(config: Config, reference_grid: xr.DataArray) -> np.nda
         return np.zeros(reference_grid.shape, dtype=bool)
 
     matched = raster.rio.reproject_match(reference_grid, resampling=Resampling.nearest)
+    matched = matched.where(reference_grid.notnull())
     return matched.isin(list(config.mangrove_raster_mangrove_values)).values
 
 

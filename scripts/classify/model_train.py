@@ -25,7 +25,7 @@ def get_model_and_parameter_grid(model_name: str, seed: int, n_rf_trees: int = 3
         return (
             RandomForestClassifier(
                 n_estimators=n_rf_trees, 
-                n_jobs=-1,
+                n_jobs=1,
                 random_state=seed, 
                 class_weight="balanced_subsample"
             ),
@@ -67,7 +67,7 @@ def tune_model(training_samples: pd.DataFrame, feature_cols: list[str], splits, 
         cv=splits,
         refit=True,
         random_state=config.seed,
-        n_jobs=1
+        n_jobs=-1
     )
 
     search.fit(training_samples[feature_cols].to_numpy(), training_samples['label'].to_numpy())
