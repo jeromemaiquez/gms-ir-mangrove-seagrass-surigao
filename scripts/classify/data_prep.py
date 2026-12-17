@@ -12,7 +12,7 @@ from ml_config import AOI
 BAND_NAMES = ['coastal_blue', 'blue', 'green', 'green_ii', 'yellow', 'red', 'red_edge', 'nir']
 POSITIVE_CLASS_LABEL = 1  # mangrove; 0 = terrestrial / other dense forest
 TEXTURE_WINDOW_SIZE = 5  # pixels per side of the moving window used for local texture
-TEXTURE_MINIMUM_VALID_PIXELS = 13  # more than half of the 5 x 5 window must be valid
+TEXTURE_MINIMUM_VALID_PIXELS = int(TEXTURE_WINDOW_SIZE**2 / 2) + 1  # more than half of the 5 x 5 window must be valid
 AOI_COORDINATE_OFFSET_METERS = 1e9  # keeps AOIs far apart so neighbour searches never cross AOIs
 NON_FEATURE_COLS = {"aoi", "x", "y", "label", "block", "aoi_separated_x", "aoi_separated_y"}
 
@@ -120,7 +120,7 @@ def build_features(
 
     if use_texture: # local std in a 5x5 window: cheap proxy for canopy roughness
         for nd in ('nir', 'ndvi'):
-            features[f'{nd}_std5'] = features[nd].rolling(
+            features[f'{nd}_std{TEXTURE_WINDOW_SIZE}'] = features[nd].rolling(
                 x=TEXTURE_WINDOW_SIZE, 
                 y=TEXTURE_WINDOW_SIZE, 
                 center=True, 
