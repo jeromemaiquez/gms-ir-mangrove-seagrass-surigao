@@ -34,10 +34,12 @@ def parse_args():
     argument_parser.add_argument('--inner', default='aoi', choices=['aoi', 'block'])
     argument_parser.add_argument('--auto-generate-labels', type=bool, default=False, 
         help='If True, automatically generates labeled samples from specified datasets for land & mangrove cover.')
-    argument_parser.add_argument('--land-cover-path', type=Path, default=None,
-        help='Path to land cover for label generation.')
+    argument_parser.add_argument('--label-method', default='spectral_indices',
+        help='Automatically generates labels from a reference dataset `land_cover` or spectral indices `spectral_indices`.')
     argument_parser.add_argument('--mangrove-raster-path', type=Path, default=None,
         help='Path to mangrove cover for label generation.')
+    argument_parser.add_argument('--land-cover-path', type=Path, default=None,
+        help='Path to land cover for label generation.')
     argument_parser.add_argument('--chunk-size-pixels', type=int, default=None,
         help='None: read whole image; e.g. 1024 = lazy dask chunks')
     argument_parser.add_argument('--mangrove-indices', type=bool, default=True,

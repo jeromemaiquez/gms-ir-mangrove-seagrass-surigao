@@ -15,6 +15,7 @@ TEXTURE_WINDOW_SIZE = 5  # pixels per side of the moving window used for local t
 TEXTURE_MINIMUM_VALID_PIXELS = int(TEXTURE_WINDOW_SIZE**2 / 2) + 1  # more than half of the 5 x 5 window must be valid
 AOI_COORDINATE_OFFSET_METERS = 1e9  # keeps AOIs far apart so neighbour searches never cross AOIs
 NON_FEATURE_COLS = {"aoi", "x", "y", "label", "block", "aoi_separated_x", "aoi_separated_y"}
+PIXEL_CLASS_CODES = {'mangrove': 1, 'non_mangrove_vegetation': 2, 'water': 3, 'other': 4}
 
 
 def load_image(aoi: AOI, chunk_size_pixels: int | None = None) -> xr.DataArray:

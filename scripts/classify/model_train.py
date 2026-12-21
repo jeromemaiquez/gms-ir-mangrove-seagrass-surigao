@@ -5,8 +5,10 @@ from sklearn.ensemble import HistGradientBoostingClassifier, RandomForestClassif
 from sklearn.model_selection import RandomizedSearchCV
 from sklearn.base import clone
 from sklearn.metrics import (
+    accuracy_score,
     average_precision_score,
     balanced_accuracy_score,
+    confusion_matrix,
     f1_score,
     jaccard_score,
     matthews_corrcoef,

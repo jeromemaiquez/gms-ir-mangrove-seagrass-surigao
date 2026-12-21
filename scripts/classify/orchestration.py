@@ -26,7 +26,7 @@ def prepare_data(aois: list[AOI], config: Config):
         features = data_prep.build_features(image, config.mangrove_indices, config.use_texture, config.scene_standardize)
 
         if config.auto_generate_labels:
-            label_raster = auto_sample.build_label_raster_from_datasets(aoi, image, config)
+            label_raster = auto_sample.build_label_raster(aoi, image, config)
             points = auto_sample.generate_points(label_raster, config, random_generator)
             auto_sample.save_points_for_inspection(
                 points, image.rio.crs, config.out_dir / f'auto_samples_{aoi.name}.gpkg'

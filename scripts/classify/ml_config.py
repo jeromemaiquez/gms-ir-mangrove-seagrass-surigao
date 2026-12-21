@@ -43,11 +43,21 @@ class Config:
     write_test_maps: bool = True        
     chunk_size_pixels: int | None = None        # None: read whole image; e.g. 1024 = lazy dask chunks
     feature_cols: list[str] = field(default_factory=list)   # filled after building
-    # --- automatic label generation from reference dataset
+    # --- automatic label generation parameters
     auto_generate_labels: bool = False
     point_density_per_sqkm: int = 150           # auto-generated label samples per square km
     min_point_distance_m: int = 30              # minimum distance between auto-generated points
     candidate_oversampling_factor: float = 4.0  # candidates drawn before distance thinning
+    land_cover_source_classes: dict = field(default_factory=dict)   # assigns names to groups of LULC classes in reference dataset
+    class_scheme: dict | None = None            # input classes for training of the model
+    # --- automatic label generation from spectral indices
+    labeling_method: str = 'spectral_indices'
+    vegetation_ndvi_threshold: float = 0.5
+    water_ndwi_threshold: float = 0.0
+    water_ndvi_threshold: float = 0.0
+    exclusion_buffer_meters: float = 30.0
+    negative_classes: tuple = ('non_mangrove_vegetation', 'water', 'other')     # classes labeled 0
+    # --- automatic label generation from land cover dataset
     n_edge_erosion_pixels: int = 3              # shrink class masks to avoid mixed pixels
     land_cover_path: Path | None = None
     land_cover_crs: str = 'ESRI:102457'
