@@ -86,7 +86,7 @@ def sample_aoi(
             size=min(config.n_per_class_train, int((valid_labels == class_label).sum())),
             replace=False
         )
-        for class_label in (0, 1) if (valid_labels == class_label).any()
+        for class_label in np.unique(valid_labels)
     ])
 
     natural_positions = random_generator.choice(

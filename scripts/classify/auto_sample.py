@@ -33,26 +33,68 @@ def mangrove_code_of(config: Config) -> int:
     return class_names_of(config).index(MANGROVE_CLASS_NAME)
 
 
-# def available_source_class_names(config: Config) -> tuple:
-#     """Source classes the active labelling route can produce."""
-#     if config.labeling_method:
+def available_source_class_names(config: Config) -> tuple:
+    """Source classes the active labelling route can produce."""
+    if config.labeling_method == 'spectral_indices':
+        return tuple(PIXEL_CLASS_CODES)
+    return (MANGROVE_CLASS_NAME,) + (tuple(config.land_cover_source_classes) or ('non_mangrove',))
+
+
+def resolve_class_scheme(config: Config, available_names) -> dict:
+    """The scheme to train with, checked against the source classes that exist."""
+
+    available_names = tuple(available_names)
+
+    if config.class_scheme is None:     # binary: mangrove vs. every other source class
+        others = tuple(name for name in available_names if name != MANGROVE_CLASS_NAME)
+        return {'not_mangrove': others, MANGROVE_CLASS_NAME: (MANGROVE_CLASS_NAME,)}
+
+    if MANGROVE_CLASS_NAME not in config.class_scheme:
+        raise ValueError(f'class_scheme needs a "{MANGROVE_CLASS_NAME}" key')
+
+    used = [name for group in config.class_scheme.values() for name in group]
+    unknown = sorted(set(used) - set(available_names))
+
+    if unknown:
+        raise ValueError(f'class scheme uses unknown source classes {unknown}; '
+                         f'available: {sorted(available_names)}')
+
+    if len(used) != len(set(used)) or any(len(group) == 0 for group in config.class_scheme.values()):
+        raise ValueError('class_scheme groups must be non-empty and must not share source classes')
+    
+    return dict(config.class_scheme)
+
+
+def collapse_source_classes(source_masks: dict, config: Config) -> np.ndarray:
+    """(y, x) float32 label array: the index of each pixel's training class in the scheme
+    (binary default: 0 / 1), NaN where no source class of the scheme applies.""" 
+
+    scheme = resolve_class_scheme(config, source_masks)
+    shape = next(iter(source_masks.values())).shape
+    label_array = np.full(shape, np.nan, dtype='float32')
+
+    for training_code, source_names in enumerate(scheme.values()):
+        for name in source_names:
+            label_array[source_masks[name]] = training_code
+
+    return label_array
 
 
 def validate_label_generation_config(config: Config) -> None:
     if config.mangrove_raster_path is None:
         raise ValueError('auto_generate_labels needs mangrove_raster_path')
     if config.labeling_method == 'land_cover':
-        if config.land_cover_path is None:
-            raise ValueError('labeling_method "land_cover" needs land_cover_path')
-        if not config.land_cover_mangrove_values or not config.land_cover_negative_values:
-            raise ValueError('labeling_method "land_cover" needs land_cover_mangrove_values and '
-                             'land_cover_negative_values (the negative class must be explicit)')
-    elif config.labeling_method == 'spectral_indices':
-        valid_negatives = set(PIXEL_CLASS_CODES) - {'mangrove'}
-        if not config.negative_classes or not set(config.negative_classes) <= valid_negatives:
-            raise ValueError(f'negative_classes must be a non-empty subset of {sorted(valid_negatives)}')
-    else:
+        if config.land_cover_path is None or not config.land_cover_mangrove_values:
+            raise ValueError('labeling_method "land_cover" needs land_cover_path and '
+                             'land_cover_mangrove_values')
+        if not config.land_cover_source_classes and not config.land_cover_negative_values:
+            raise ValueError('labeling_method "land_cover" needs land_cover_source_classes or '
+                             'land_cover_negative_values (the non-mangrove classes must be explicit)')
+    elif config.labeling_method != 'spectral_indices':
         raise ValueError(f'unknown labeling_method "{config.labeling_method}"')
+
+    resolve_class_scheme(config, available_source_class_names(config))
+    
     if config.point_density_per_sqkm <= 0 or config.min_point_distance_m <= 0:
         raise ValueError('point density and minimum point distance must be positive')
 
@@ -80,10 +122,6 @@ def land_cover_class_mask(config: Config, class_values: tuple, reference_grid: x
     if (template.rio.nodata is not None) and (not np.isnan(template.rio.nodata)):
         valid_mask &= template.values != template.rio.nodata
 
-    # valid_geoms = [shape(geom) for geom, val in shapes(
-    #     valid_mask.astype(np.uint8), mask=valid_mask, transform=reference_grid.rio.transform()
-    # )]
-
     # bbox is reprojected to the file's crs by the pyogrio engine (default in geopandas >= 1.0)
     land_cover = gpd.read_file(config.land_cover_path, bbox=footprint)
     land_cover = land_cover.to_crs(reference_grid.rio.crs)
@@ -97,8 +135,6 @@ def land_cover_class_mask(config: Config, class_values: tuple, reference_grid: x
     rasterized = make_geocube(vector_data=subset, measurements=['flag'], like=reference_grid, fill=0.0)
     flag = align_to_reference_grid(rasterized['flag'], reference_grid)
     return ((flag > 0) & reference_grid.notnull()).values
-    rasterized = rasterized.where(reference_grid.notnull())
-    return (align_to_reference_grid(rasterized['flag'], reference_grid) > 0).values
 
 
 def mangrove_raster_mask(config: Config, reference_grid: xr.DataArray) -> np.ndarray:
@@ -126,38 +162,33 @@ def erode_mask(mask: np.ndarray, n_pixels: int) -> np.ndarray:
 
 def build_label_raster_from_datasets(aoi: AOI, template_image: xr.DataArray, config: Config) -> xr.DataArray:
     """
-    (y, x) label raster {1 = mangrove, 0 = negative, NaN = unlabelled} on the image grid.
-        mangrove = land cover mangrove classes UNION mangrove raster
-        negative = land cover negative classes AND NOT mangrove (union wins on disagreement)
+    (y, x) label raster on the image grid: the training-class code (index in the class scheme),
+    NaN unlabelled.
+        mangrove        = land cover mangrove classes UNION mangrove raster
+        other sources   = each land cover source class AND NOT mangrove (union wins on disagreement)
+    Source classes are grouped into training classes by `config.class_scheme`.
     """
 
     reference_grid = template_image.isel(band=0, drop=True)
-    land_cover_mangrove = land_cover_class_mask(config, config.land_cover_mangrove_values, reference_grid)
-    land_cover_negative = land_cover_class_mask(config, config.land_cover_negative_values, reference_grid)
-    
-    raster_mangrove = mangrove_raster_mask(config, reference_grid)
-
-    mangrove = land_cover_mangrove | raster_mangrove
-    negative = land_cover_negative & ~mangrove
+    mangrove = (land_cover_class_mask(config, config.land_cover_mangrove_values, reference_grid)
+                | mangrove_raster_mask(config, reference_grid))
+    source_class_values = (config.land_cover_source_classes
+                           or {'non_mangrove': config.land_cover_negative_values})
 
     pixel_width, pixel_height = reference_grid.rio.resolution()
     sqkm_per_pixel = abs(pixel_width * pixel_height) / 1e6
+
+    source_masks = {MANGROVE_CLASS_NAME: erode_mask(mangrove, config.n_edge_erosion_pixels)}
+    areas = {MANGROVE_CLASS_NAME: mangrove.sum() * sqkm_per_pixel}
+
+    for name, values in source_class_values.items():
+        class_mask = land_cover_class_mask(config, values, reference_grid) & ~mangrove
+        source_masks[name] = erode_mask(class_mask, config.n_edge_erosion_pixels)
+        areas[name] = class_mask.sum() * sqkm_per_pixel
     
-    logger.info(
-        " %s: mangrove %.2f km2, negative %.2f km2, land-cover-negative but "
-        "raster-mangrove (relabelled mangrove) %.2f km2",
-        aoi.name,
-        mangrove.sum() * sqkm_per_pixel,
-        negative.sum() * sqkm_per_pixel,
-        (land_cover_negative & raster_mangrove).sum() * sqkm_per_pixel
-    )
+    logger.info("  %s: %s", aoi.name, ", ".join(f"{name} {area:.2f} km2" for name, area in areas.items()))
 
-    mangrove = erode_mask(mangrove, config.n_edge_erosion_pixels)
-    negative = erode_mask(negative, config.n_edge_erosion_pixels)
-
-    label_array = np.full(reference_grid.shape, np.nan, dtype='float32')
-    label_array[negative] = 0.0
-    label_array[mangrove] = 1.0
+    label_array = collapse_source_classes(source_masks, config)
 
     return reference_grid.copy(data=label_array).astype('float32')
 
@@ -172,7 +203,7 @@ def build_label_raster_from_spectral_indices(aoi: AOI, template_image: xr.DataAr
         water                   ndwi > water ndwi threshold and ndvi < water ndvi threshold
         other                   every remaining valid pixel
     Vegetation pixels within the buffer of the raster edge are left unlabelled (mixed pixels)
-    Only the classes in `config.negative_classes` receive label 0.
+    The label raster holds training-class codes, and `config.class_scheme` groups the source classes.
     """
     reference_grid = template_image.isel(band=0, drop=True)
     red, green, nir = (template_image.sel(band=name, drop=True) for name in ('red', 'green', 'nir'))
@@ -209,10 +240,8 @@ def build_label_raster_from_spectral_indices(aoi: AOI, template_image: xr.DataAr
         (is_vegetation & grown_raster & ~shrunk_raster).sum() * sqkm_per_pixel
     )
 
-    negative_codes = [PIXEL_CLASS_CODES[name] for name in config.negative_classes]
-    label_array = np.full(ndvi.shape, np.nan, dtype='float32')
-    label_array[np.isin(pixel_class, negative_codes)] = 0.0
-    label_array[pixel_class == PIXEL_CLASS_CODES['mangrove']] = 1.0
+    source_masks = {name: pixel_class == code for name, code in PIXEL_CLASS_CODES.items()}
+    label_array = collapse_source_classes(source_masks, config)
     return reference_grid.copy(data=label_array).astype('float32')
 
 
@@ -331,7 +360,7 @@ def sample_aoi_from_points(aoi: AOI, features: xr.DataArray, points: pd.DataFram
             size=min(config.n_per_class_train, int((labels ==  class_label).sum())),
             replace=False
         )
-        for class_label in (0, 1) if (labels == class_label).any()
+        for class_label in np.unique(labels)
     ])
 
     return (df.iloc[balanced_indices].reset_index(drop=True),

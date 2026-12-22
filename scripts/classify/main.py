@@ -55,7 +55,7 @@ def main(aois: list[AOI], config: Config) -> None:
     fold_results = orchestration.run_leave_one_aoi_out(features_by_aoi, balanced_samples, natural_samples, config)
     fold_results.to_csv(config.out_dir / 'outer_fold_results.csv', index=False)
 
-    summary = orchestration.summarize_results(fold_results)
+    summary = orchestration.summarize_results(fold_results, config)
     summary.to_csv(config.out_dir / 'outer_fold_summary.csv')
 
     print('\nPer-AOI held-out performance:\n', fold_results.drop(columns='best_parameters').round(3).to_string())
@@ -80,6 +80,15 @@ if __name__ == '__main__':
         'chunk_size_pixels': arguments.chunk_size_pixels,
         'mangrove_indices': arguments.mangrove_indices
     }
+
+    if arguments.label_method == 'spectral_indices':
+        config_params['class_scheme'] = {
+            "non_mangrove_vegetation": ("non_mangrove_vegetation",),
+            "water": ("water",), 
+            "other": ("other",), 
+            "mangrove": ("mangrove",)
+        }
+
     if hasattr(arguments, 'out_dir'):
         config_params['out_dir'] = arguments.out_dir
 

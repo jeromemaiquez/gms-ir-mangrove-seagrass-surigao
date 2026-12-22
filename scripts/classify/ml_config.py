@@ -35,7 +35,7 @@ class Config:
     model_name: str = "rf"                      # "rf" or "hgb"
     n_search_iterations: int = 20
     n_rf_trees: int = 300
-    scoring: str = "average_precision"
+    scoring: str = "mangrove_average_precision"
     mangrove_indices: bool = True
     use_texture: bool = True
     scene_standardize: bool = False             # per-scene z-score (label-free, usable at deployment)
@@ -52,11 +52,11 @@ class Config:
     class_scheme: dict | None = None            # input classes for training of the model
     # --- automatic label generation from spectral indices
     labeling_method: str = 'spectral_indices'
-    vegetation_ndvi_threshold: float = 0.5
+    vegetation_ndvi_threshold: float = 0.6
     water_ndwi_threshold: float = 0.0
     water_ndvi_threshold: float = 0.0
     exclusion_buffer_meters: float = 30.0
-    negative_classes: tuple = ('non_mangrove_vegetation', 'water', 'other')     # classes labeled 0
+    # negative_classes: tuple = ('non_mangrove_vegetation', 'water', 'other')     # classes labeled 0
     # --- automatic label generation from land cover dataset
     n_edge_erosion_pixels: int = 3              # shrink class masks to avoid mixed pixels
     land_cover_path: Path | None = None
