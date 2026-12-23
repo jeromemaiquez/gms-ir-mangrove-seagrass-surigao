@@ -7,7 +7,7 @@ import rioxarray as rxr
 
 from geocube.api.core import make_geocube
 
-from ml_config import AOI
+from .ml_config import AOI
 
 BAND_NAMES = ['coastal_blue', 'blue', 'green', 'green_ii', 'yellow', 'red', 'red_edge', 'nir']
 POSITIVE_CLASS_LABEL = 1  # mangrove; 0 = terrestrial / other dense forest
@@ -118,8 +118,9 @@ def build_features(
                 ((features['nir'] - features['red_edge']) * (features['nir'] - features['red']))
             )
         }
-
+        
     if use_texture: # local std in a 5x5 window: cheap proxy for canopy roughness
+        print('adding texture to features')
         for nd in ('nir', 'ndvi'):
             features[f'{nd}_std{TEXTURE_WINDOW_SIZE}'] = features[nd].rolling(
                 x=TEXTURE_WINDOW_SIZE, 
@@ -127,6 +128,8 @@ def build_features(
                 center=True, 
                 min_periods=TEXTURE_MINIMUM_VALID_PIXELS
             ).std()
+
+    # print('features: ', list(features.keys()))
 
     feature_stack = xr.concat(list(features.values()), dim=pd.Index(list(features), name='band'))
     feature_stack = feature_stack.where(np.isfinite(feature_stack)) # inf from zero-division -> NaN

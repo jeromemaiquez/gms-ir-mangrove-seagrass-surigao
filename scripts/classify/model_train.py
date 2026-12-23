@@ -17,8 +17,8 @@ from sklearn.metrics import (
     roc_auc_score,
 )
 
-from ml_config import AOI, Config
-from auto_sample import mangrove_code_of, class_names_of
+from .ml_config import AOI, Config
+from .auto_sample import mangrove_code_of, class_names_of
 
 
 def get_model_and_parameter_grid(model_name: str, seed: int, n_rf_trees: int = 300):

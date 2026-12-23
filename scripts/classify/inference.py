@@ -3,10 +3,12 @@ import xarray as xr
 import rioxarray as rxr
 
 from pathlib import Path
+import joblib
 
-from model_train import aligned_probabilities
-from auto_sample import mangrove_code_of
-from ml_config import AOI, Config
+from .model_train import aligned_probabilities
+from .auto_sample import mangrove_code_of
+from .data_prep import build_features, load_image
+from .ml_config import AOI, Config
 
 
 def predict_block_probabilities(
@@ -96,3 +98,108 @@ def write_maps_deprecated(probability_raster: xr.DataArray, threshold: float, ou
     class_raster.rio.write_nodata(np.nan).rio.write_crs(probability_raster.rio.crs).rio.to_raster(
         f'{output_path_stem}_class.tif', compress='deflate', tiled=True
     )
+
+
+def predict_new_aoi(
+    image_path: Path,
+    model_path: Path,
+    output_path_stem: Path,
+    chunk_size_pixels: int | None = 1_024,
+    sr_scale_factor: float = 1e-4
+) -> dict:
+    """Map mangrove on a new image with a model exported by `fit_final_model`.
+    
+    Writes `<stem>_probability.tif` (mangrove probability) and `<stem>_class.tif` (class code,
+    mangrove = the model's mangrove code); with more than two classes also 
+    `<stem>`_class_probabilities.tif`. Returns the predicted mangrove area.
+    `sr_scale_factor` must be the one used in training (it is not stored in the model file).
+    """
+
+    bundle = joblib.load(model_path)
+    estimator, threshold, feature_cols = bundle['model'], bundle['threshold'], bundle['features']
+    print(feature_cols)
+    class_names = bundle.get('class_names', ['not_mangrove', 'mangrove'])   # older binary exports
+    mangrove_code = bundle.get('mangrove_code', 1)
+
+    # the features must be built exactly as in training: the export keeps the training config as text
+    training_config = bundle['config']
+    use_texture = training_config['use_texture'] == 'True'
+    # print('use_texture: ', use_texture, 'type: ', type(use_texture))
+    scene_standardize = training_config['scene_standardize'] == 'True'
+
+    aoi = AOI(
+        name=Path(image_path).stem,
+        image_path=Path(image_path),
+        sr_scale=sr_scale_factor
+    )
+
+    features = build_features(
+        load_image(aoi, chunk_size_pixels), 
+        # use_texture,
+        # scene_standardize
+    )
+
+    # print(features.coords['band'])
+
+    if 'n_jobs' in estimator.get_params():
+        estimator.set_params(n_jobs=1)  # dask already runs blocks in parallel
+
+    cube = predict_probability_cube(estimator, features, feature_cols, len(class_names))
+    print(cube.rio.crs)
+    write_maps(cube, threshold, output_path_stem,
+               Config(class_scheme={name: () for name in class_names}))
+
+    predicted = rxr.open_rasterio(f'{output_path_stem}_class.tif', masked=True,
+                                  chunks=True).squeeze('band', drop=True)
+
+    pixel_width, pixel_height = predicted.rio.resolution()
+    n_mangrove, n_valid = int((predicted == mangrove_code).sum()), int(predicted.notnull().sum())
+
+    return {
+        'mangrove_area_km2': n_mangrove * abs(pixel_height * pixel_height) / 1e6,
+        'mangrove_share_valid_pixels': n_mangrove / max(n_valid, 1),
+        'threshold': threshold,
+        'n_valid_pixels': n_valid
+    }
+
+
+def predict_new_aoi_binary_only(
+    image_path: Path,
+    model_path: Path,
+    output_path_stem: Path,
+    sr_scale_factor: float = 1e-4
+) -> dict:
+    """Binary-only version, for code that still has `predict_probability_raster` and the
+    three-argument `write_maps`."""
+
+    bundle = joblib.load(model_path)
+    estimator, threshold, feature_cols = bundle['model'], bundle['threshold'], bundle['features']
+    training_config = bundle['config']
+
+    aoi = AOI(
+        name=Path(image_path).stem, 
+        image_path=Path(image_path),
+        sr_scale=sr_scale_factor
+    )
+
+    features = build_features(
+        load_image(aoi),
+        training_config['use_texture'] == 'True',
+        training_config['scene_standardize'] == 'True'
+    )
+
+    probability = predict_probability_raster(estimator, features, feature_cols)
+    write_maps(probability, threshold, output_path_stem,
+               config=Config(class_scheme={'mangrove': (), 'non_mangrove': ()}))
+
+    pixel_width, pixel_height = probability.rio.resolution()
+    valid = probability.notnull()
+    n_mangrove, n_valid = int(((probability >= threshold) & valid).sum()), int(valid.sum())
+
+    return {
+        'mangrove_area_km2': n_mangrove * abs(pixel_width * pixel_height) / 1e6,
+        'mangrove_share_valid_pixels': n_mangrove / max(n_valid, 1),
+        'threshold': threshold,
+        'n_valid_pixels': n_valid
+    }
+

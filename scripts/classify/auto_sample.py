@@ -16,8 +16,8 @@ import logging
 
 logger = logging.getLogger("spatial_validation")
 
-from ml_config import AOI, Config
-from data_prep import normalized_difference
+from .ml_config import AOI, Config
+from .data_prep import normalized_difference
 
 MANGROVE_CLASS_NAME = 'mangrove'
 PIXEL_CLASS_CODES = {'mangrove': 1, 'non_mangrove_vegetation': 2, 'water': 3, 'other': 4}
