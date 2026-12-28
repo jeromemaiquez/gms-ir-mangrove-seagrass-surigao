@@ -7,7 +7,7 @@ import rioxarray as rxr
 
 from geocube.api.core import make_geocube
 
-from .ml_config import AOI
+from ml_config import AOI
 
 BAND_NAMES = ['coastal_blue', 'blue', 'green', 'green_ii', 'yellow', 'red', 'red_edge', 'nir']
 POSITIVE_CLASS_LABEL = 1  # mangrove; 0 = terrestrial / other dense forest
@@ -82,7 +82,8 @@ def build_features(
     image: xr.DataArray,
     mangrove_indices: bool = True,
     use_texture: bool = True,
-    scene_standardize: bool = False
+    scene_standardize: bool = False,
+    only_invariant: bool = False
 ) -> xr.DataArray:
     """Return (band, y, x) stack of raw bands + indices (+ simple texture)."""
 
@@ -96,10 +97,10 @@ def build_features(
     # Additional set of features: spectral indices
     features |= {
         'ndvi': normalized_difference(features['nir'], features['red']),
-        # 'gndvi': normalized_difference(features['nir'], features['green']),
+        'gndvi': normalized_difference(features['nir'], features['green']),
         'ndwi': normalized_difference(features['green'], features['nir']),
         # 'evi2': 2.5 * (features['nir'] - features['red']) / (features['nir'] + 2.4 * features['red'] + 1.0),
-        # 'evi2': safe_divide(2.5 * (features['nir'] - features['red']), features['nir'] + 2.4 * features['red'] + 1.0),
+        'evi2': safe_divide(2.5 * (features['nir'] - features['red']), features['nir'] + 2.4 * features['red'] + 1.0),
         # 'vari': (features['green'] - features['red']) / (features['green'] + features['red'] - features['blue']),
         'vari': safe_divide(features['green'] - features['red'], features['green'] + features['red'] - features['blue']),
         # 'brightness': xr.concat(list(features.values()), dim='_stack').sum(dim='_stack'),
@@ -120,14 +121,20 @@ def build_features(
         }
         
     if use_texture: # local std in a 5x5 window: cheap proxy for canopy roughness
-        print('adding texture to features')
+        # print('adding texture to features')
         for nd in ('nir', 'ndvi'):
+            if nd not in features:
+                continue
             features[f'{nd}_std{TEXTURE_WINDOW_SIZE}'] = features[nd].rolling(
                 x=TEXTURE_WINDOW_SIZE, 
                 y=TEXTURE_WINDOW_SIZE, 
                 center=True, 
                 min_periods=TEXTURE_MINIMUM_VALID_PIXELS
             ).std()
+
+    if only_invariant:
+        for band in BAND_NAMES:
+            features.pop(band, None)
 
     # print('features: ', list(features.keys()))
 

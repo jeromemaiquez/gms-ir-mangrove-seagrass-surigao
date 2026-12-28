@@ -5,10 +5,10 @@ import rioxarray as rxr
 from pathlib import Path
 import joblib
 
-from .model_train import aligned_probabilities
-from .auto_sample import mangrove_code_of
-from .data_prep import build_features, load_image
-from .ml_config import AOI, Config
+from model_train import aligned_probabilities
+from auto_sample import mangrove_code_of
+from data_prep import build_features, load_image
+from ml_config import AOI, Config
 
 
 def predict_block_probabilities(

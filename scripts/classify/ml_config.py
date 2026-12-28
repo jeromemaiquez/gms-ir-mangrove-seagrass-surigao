@@ -32,13 +32,14 @@ class Config:
     buffer_m: float = 200.0                     # dead zone around validation folds ("block" scheme only)
     inner_scheme: str = "aoi"                   # "aoi" or "block"
     n_inner_splits: int = 5                     # only used for "block"
-    model_name: str = "rf"                      # "rf" or "hgb"
+    model_name: str = "random_forest"           # "rf" or "hgb"
     n_search_iterations: int = 20
     n_rf_trees: int = 300
     scoring: str = "mangrove_average_precision"
     mangrove_indices: bool = True
     use_texture: bool = True
     scene_standardize: bool = False             # per-scene z-score (label-free, usable at deployment)
+    only_invariant_features: bool = False       # if True, excludes scene-variant features such as per-band SR (for debugging)
     n_bootstrap_reps: int = 300                 # block-bootstrap replicates for test-metric CIs
     write_test_maps: bool = True        
     chunk_size_pixels: int | None = None        # None: read whole image; e.g. 1024 = lazy dask chunks

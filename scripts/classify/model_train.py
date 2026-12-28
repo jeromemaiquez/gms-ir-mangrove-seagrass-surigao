@@ -17,8 +17,8 @@ from sklearn.metrics import (
     roc_auc_score,
 )
 
-from .ml_config import AOI, Config
-from .auto_sample import mangrove_code_of, class_names_of
+from ml_config import AOI, Config
+from auto_sample import mangrove_code_of, class_names_of
 
 
 def get_model_and_parameter_grid(model_name: str, seed: int, n_rf_trees: int = 300):
@@ -44,7 +44,7 @@ def get_model_and_parameter_grid(model_name: str, seed: int, n_rf_trees: int = 3
             HistGradientBoostingClassifier(random_state=seed, early_stopping=True),
             {
                 'learning_rate': [0.03, 0.06, 00.1],
-                'max_leaf_nodes': [0, 16, 31],
+                'max_leaf_nodes': [2, 16, 31],
                 'min_samples_leaf': [50, 200, 500],
                 'l2_regularization': [0.0, 1.0, 10.0]
             }

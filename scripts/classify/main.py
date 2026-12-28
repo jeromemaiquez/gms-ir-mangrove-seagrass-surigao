@@ -44,6 +44,10 @@ def parse_args():
         help='None: read whole image; e.g. 1024 = lazy dask chunks')
     argument_parser.add_argument('--mangrove-indices', type=bool, default=True,
         help='If True, includes mangrove-specific vegetation indices among input features.')
+    argument_parser.add_argument('--scene-standardize', type=bool, default=True,
+            help='If True, standardizes features to z-values per scene.')
+    argument_parser.add_argument('--only-invariant', type=bool, default=True,
+                help='If True, excludes scene-variant features (e.g., per-band SR).')
 
     arguments = argument_parser.parse_args()
     return arguments
@@ -78,7 +82,9 @@ if __name__ == '__main__':
         'land_cover_path': arguments.land_cover_path,
         'mangrove_raster_path': arguments.mangrove_raster_path,
         'chunk_size_pixels': arguments.chunk_size_pixels,
-        'mangrove_indices': arguments.mangrove_indices
+        'mangrove_indices': arguments.mangrove_indices,
+        'scene_standardize': arguments.scene_standardize,
+        'only_invariant_features': arguments.only_invariant
     }
 
     if arguments.label_method == 'spectral_indices':

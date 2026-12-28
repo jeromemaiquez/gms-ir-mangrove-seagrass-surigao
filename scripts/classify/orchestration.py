@@ -5,8 +5,8 @@ import joblib
 import logging
 logger = logging.getLogger("spatial_validation")
 
-from .ml_config import AOI, Config
-from . import data_prep, split_prep, model_train, inference, auto_sample
+from ml_config import AOI, Config
+import data_prep, split_prep, model_train, inference, auto_sample
 
 NON_FEATURE_COLS = {"aoi", "x", "y", "label", "block", "aoi_separated_x", "aoi_separated_y"}
 
@@ -23,7 +23,7 @@ def prepare_data(aois: list[AOI], config: Config):
         logger.info('Loading %s', aoi.name)
 
         image = data_prep.load_image(aoi, config.chunk_size_pixels)
-        features = data_prep.build_features(image, config.mangrove_indices, config.use_texture, config.scene_standardize)
+        features = data_prep.build_features(image, config.mangrove_indices, config.use_texture, config.scene_standardize, config.only_invariant_features)
 
         if config.auto_generate_labels:
             label_raster = auto_sample.build_label_raster(aoi, image, config)
