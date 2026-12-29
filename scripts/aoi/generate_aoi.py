@@ -41,8 +41,8 @@ fp_s2coast_tiles = Path(r"C:\\Users\\remot\\Documents\\Jerome\\05_GIS_Data\\Vect
 fabdem_catalog_url = 'https://huggingface.co/datasets/links-ads/fabdem-v12/resolve/main/collection.json'
 
 # Set province and municipality name for AOI
-province = 'Palawan'
-municipality = ['Busuanga']
+province = 'Zamboanga del Sur'
+municipality = ['Zamboanga City']
 
 
 # --- SECTION 1: Preparing input layers ---

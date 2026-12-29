@@ -69,8 +69,11 @@ def write_maps(probability_cube: xr.DataArray, threshold: float, output_path_ste
     n_classes, mangrove_code = probability_cube.sizes["class"], mangrove_code_of(config)
     if n_classes > 2:  # write once, then derive the maps from the file (lazy cubes run only once)
         cube_path = f"{output_path_stem}_class_probabilities.tif"
-        probability_cube.rename({"class": "band"}).assign_coords(band=np.arange(1, n_classes + 1)) \
-            .rio.write_nodata(np.nan).rio.to_raster(cube_path, compress="deflate", tiled=True)
+        probability_cube = probability_cube.rename({"class": "band"}).assign_coords(band=np.arange(1, n_classes + 1)) \
+            .rio.write_nodata(np.nan)
+        probability_cube.attrs.pop('long_name', None)
+        # print(probability_cube.attrs)
+        probability_cube.rio.to_raster(cube_path, compress="deflate", tiled=True)
         probability_cube = (rxr.open_rasterio(cube_path, masked=True, chunks=True)
                             .rename({"band": "class"}).assign_coords({"class": np.arange(n_classes)}))
     mangrove_probability = probability_cube.sel({"class": mangrove_code}, drop=True)
